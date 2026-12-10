@@ -1,0 +1,514 @@
+# =============================================================================
+# Référentiel de détection IA — maintenu par l'équipe gouvernance.
+#
+# Chaque règle porte la classification (exigence 2.2) :
+#   ai_type : genai | traditional | mixed | undetermined
+#   asset   : pretrained-model | dev-capability
+#   access  : artifact | model-hub | hosted-api | package-source  (URL seulement)
+#   subtype : libre, pour l'inventaire (llm-sdk, agent-framework, model-hub…)
+#   confidence : high | medium | low   (low => label ai-review, revue humaine)
+#
+# Ajouter une entrée ici suffit : aucun code à modifier. `ai-detect rules-check`
+# valide le fichier, la CI le lance à chaque modification.
+# =============================================================================
+version: 1
+
+# -----------------------------------------------------------------------------
+# 2.1 a) URL externes : nouveaux proxys demandés et remotes existants
+# -----------------------------------------------------------------------------
+urls:
+  # --- Hubs de modèles : accès à des modèles pré-entraînés -------------------
+  - id: url.huggingface
+    hosts: ["huggingface.co", "*.huggingface.co", "hf.co", "*.hf.co"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  - id: url.huggingface-inference
+    hosts: ["router.huggingface.co", "api-inference.huggingface.co"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: hosted-api
+    subtype: inference-api
+  - id: url.modelscope
+    hosts: ["modelscope.cn", "*.modelscope.cn"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  - id: url.ollama-registry
+    hosts: ["ollama.com", "registry.ollama.ai"]
+    ai_type: genai
+    asset: pretrained-model
+    access: model-hub
+    subtype: llm-registry
+  - id: url.kaggle
+    hosts: ["www.kaggle.com", "kaggle.com", "storage.googleapis.com"]
+    paths: ["/models", "/kaggle-models", "/kaggle-data-sets"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  - id: url.tfhub
+    hosts: ["tfhub.dev"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  - id: url.civitai
+    hosts: ["civitai.com", "*.civitai.com"]
+    ai_type: genai
+    asset: pretrained-model
+    access: model-hub
+    subtype: image-model-hub
+  - id: url.nvidia-ngc
+    hosts: ["nvcr.io", "api.ngc.nvidia.com", "catalog.ngc.nvidia.com"]
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  - id: url.github-models
+    hosts: ["models.github.ai", "models.inference.ai.azure.com"]
+    ai_type: genai
+    asset: pretrained-model
+    access: hosted-api
+    subtype: inference-api
+
+  # --- API d'IA générative hébergées --------------------------------------------
+  - id: url.genai-api
+    hosts:
+      - "api.openai.com"
+      - "*.openai.azure.com"
+      - "api.anthropic.com"
+      - "generativelanguage.googleapis.com"
+      - "api.mistral.ai"
+      - "api.cohere.com"
+      - "api.cohere.ai"
+      - "api.groq.com"
+      - "api.together.xyz"
+      - "api.deepseek.com"
+      - "api.perplexity.ai"
+      - "openrouter.ai"
+      - "api.x.ai"
+      - "api.fireworks.ai"
+      - "api.replicate.com"
+      - "replicate.com"
+      - "api.stability.ai"
+      - "api.elevenlabs.io"
+      - "bedrock-runtime.*.amazonaws.com"
+      - "bedrock-agent-runtime.*.amazonaws.com"
+      - "*.services.ai.azure.com"
+    ai_type: genai
+    asset: pretrained-model
+    access: hosted-api
+    subtype: llm-api
+  - id: url.cloud-ai-platform
+    hosts:
+      - "aiplatform.googleapis.com"
+      - "*-aiplatform.googleapis.com"
+      - "runtime.sagemaker.*.amazonaws.com"
+      - "*.cognitiveservices.azure.com"
+    ai_type: mixed
+    asset: pretrained-model
+    access: hosted-api
+    subtype: ai-platform-api
+
+  # --- API d'IA traditionnelle hébergées -----------------------------------------
+  - id: url.traditional-ai-api
+    hosts:
+      - "vision.googleapis.com"
+      - "language.googleapis.com"
+      - "translation.googleapis.com"
+      - "speech.googleapis.com"
+      - "rekognition.*.amazonaws.com"
+      - "comprehend.*.amazonaws.com"
+      - "textract.*.amazonaws.com"
+      - "transcribe.*.amazonaws.com"
+    ai_type: traditional
+    asset: pretrained-model
+    access: hosted-api
+    subtype: ml-api
+
+  # --- Sources de paquets spécialisées IA (capacités de développement) ---------
+  - id: url.pytorch-index
+    hosts: ["download.pytorch.org"]
+    ai_type: mixed
+    asset: dev-capability
+    access: package-source
+    subtype: dl-framework
+  - id: url.nvidia-pypi
+    hosts: ["pypi.nvidia.com", "pypi.ngc.nvidia.com"]
+    ai_type: mixed
+    asset: dev-capability
+    access: package-source
+    subtype: gpu-ai-stack
+  - id: url.conda-ai-channels
+    hosts: ["conda.anaconda.org"]
+    paths: ["/pytorch", "/nvidia", "/huggingface"]
+    ai_type: mixed
+    asset: dev-capability
+    access: package-source
+    subtype: dl-framework
+  - id: url.github-ai-releases
+    hosts: ["github.com", "objects.githubusercontent.com"]
+    paths:
+      - "/ollama/ollama"
+      - "/ggml-org/llama.cpp"
+      - "/ggerganov/llama.cpp"
+      - "/mozilla-ocho/llamafile"
+      - "/vllm-project/vllm"
+      - "/huggingface/"
+    ai_type: genai
+    asset: dev-capability
+    access: package-source
+    subtype: inference-runtime
+
+# Registres généralistes : l'URL n'est PAS de l'IA en soi, mais le contenu proxifié
+# peut l'être -> le scan du cache (2.1 a ii) et Firewall/Curation prennent le relais.
+neutral_hosts:
+  - "pypi.org"
+  - "files.pythonhosted.org"
+  - "registry.npmjs.org"
+  - "repo1.maven.org"
+  - "repo.maven.apache.org"
+  - "plugins.gradle.org"
+  - "registry-1.docker.io"
+  - "index.docker.io"
+  - "ghcr.io"
+  - "quay.io"
+  - "proxy.golang.org"
+  - "api.nuget.org"
+  - "crates.io"
+  - "index.crates.io"
+  - "rubygems.org"
+  - "conda.anaconda.org"
+  - "repo.anaconda.com"
+  - "github.com"
+  - "objects.githubusercontent.com"
+  - "deb.debian.org"
+  - "dl-cdn.alpinelinux.org"
+
+# Mots-clés : un hôte/chemin inconnu qui les contient part en revue (confidence low).
+url_keywords:
+  - ai
+  - llm
+  - llms
+  - gpt
+  - genai
+  - ml
+  - model
+  - models
+  - inference
+  - embedding
+  - embeddings
+  - diffusion
+  - copilot
+  - agent
+  - agents
+  - mcp
+  - rag
+  - chatbot
+
+# Types de dépôts Artifactory intrinsèquement IA (quel que soit l'URL)
+package_types:
+  huggingfaceml:
+    ai_type: mixed
+    asset: pretrained-model
+    access: model-hub
+    subtype: model-hub
+  machinelearning:
+    ai_type: undetermined
+    asset: pretrained-model
+    access: artifact
+    subtype: ml-model-registry
+
+# -----------------------------------------------------------------------------
+# 2.1 b) Paquets et dépendances qui contiennent ou permettent de l'IA
+#   names    : noms exacts (normalisés : PEP 503 pour pypi, minuscules ailleurs)
+#   patterns : globs (fnmatch) ; un nom exact l'emporte toujours sur un glob
+#   maven : "groupId:artifactId" ; docker : nom d'image sans registre ni "library/"
+# -----------------------------------------------------------------------------
+packages:
+  pypi:
+    - id: pkg.pypi.genai-sdk
+      names: [openai, anthropic, google-generativeai, google-genai, mistralai, cohere,
+              groq, together, replicate, huggingface-hub, tiktoken, litellm, ollama,
+              vertexai, voyageai, fireworks-ai, elevenlabs, stability-sdk]
+      ai_type: genai
+      asset: dev-capability
+      subtype: llm-sdk
+    - id: pkg.pypi.genai-orchestration
+      names: [langchain, langgraph, langsmith, llama-index, haystack-ai, farm-haystack,
+              semantic-kernel, dspy, dspy-ai, guidance, instructor, crewai, autogen,
+              autogen-agentchat, pyautogen, smolagents, pydantic-ai, mcp, fastmcp,
+              openai-agents, claude-agent-sdk, google-adk, outlines, guardrails-ai]
+      patterns: ["langchain-*", "langchain_*", "llama-index-*", "langgraph-*",
+                 "semantic-kernel-*", "crewai-*", "autogen-*", "mcp-*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: agent-framework
+    - id: pkg.pypi.genai-runtime
+      names: [vllm, llama-cpp-python, ctransformers, exllamav2, text-generation,
+              diffusers, peft, trl, bitsandbytes, auto-gptq, autoawq, optimum,
+              unsloth, mlx-lm, sglang, xformers, flash-attn, accelerate, deepspeed]
+      ai_type: genai
+      asset: dev-capability
+      subtype: genai-runtime
+    - id: pkg.pypi.vector
+      names: [chromadb, pinecone, pinecone-client, qdrant-client, weaviate-client,
+              pymilvus, faiss-cpu, faiss-gpu, lancedb, pgvector]
+      ai_type: genai
+      asset: dev-capability
+      subtype: vector-store
+    - id: pkg.pypi.dl-framework
+      names: [torch, torchvision, torchaudio, tensorflow, tensorflow-cpu, tensorflow-gpu,
+              tf-keras, keras, jax, jaxlib, flax, mxnet, paddlepaddle, transformers,
+              tokenizers, onnx, onnxruntime, onnxruntime-gpu, tensorrt, openvino,
+              timm, lightning, pytorch-lightning, mlx, tflite-runtime, coremltools]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+    - id: pkg.pypi.mlops
+      names: [mlflow, mlflow-skinny, wandb, clearml, bentoml, ray, kserve, seldon-core,
+              tritonclient, dvc, evidently, zenml]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: mlops
+    - id: pkg.pypi.embeddings
+      names: [sentence-transformers, fastembed, gensim]
+      ai_type: traditional
+      asset: dev-capability
+      subtype: embeddings
+    - id: pkg.pypi.classical-ml
+      names: [scikit-learn, sklearn, xgboost, lightgbm, catboost, statsmodels, prophet,
+              pmdarima, sktime, imbalanced-learn, mlxtend, pycaret, h2o, autogluon,
+              optuna, hyperopt, shap, lime, spacy, nltk, stanza, ultralytics, opencv-python,
+              opencv-contrib-python, mediapipe, pyod, river]
+      ai_type: traditional
+      asset: dev-capability
+      subtype: classical-ml
+
+  npm:
+    - id: pkg.npm.genai-sdk
+      names: [openai, "@anthropic-ai/sdk", "@google/generative-ai", "@google/genai",
+              "@mistralai/mistralai", cohere-ai, groq-sdk, replicate, ollama, ai,
+              "@huggingface/inference", "@aws-sdk/client-bedrock-runtime",
+              "@azure/openai", "@anthropic-ai/claude-agent-sdk"]
+      patterns: ["@ai-sdk/*", "@openai/*", "@anthropic-ai/*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: llm-sdk
+    - id: pkg.npm.genai-orchestration
+      names: [langchain, llamaindex, "@modelcontextprotocol/sdk", "@mastra/core",
+              "@genkit-ai/core", genkit]
+      patterns: ["@langchain/*", "@llamaindex/*", "@modelcontextprotocol/*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: agent-framework
+    - id: pkg.npm.vector
+      names: ["@pinecone-database/pinecone", "@qdrant/js-client-rest", chromadb,
+              weaviate-client, "@zilliz/milvus2-sdk-node"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: vector-store
+    - id: pkg.npm.dl-framework
+      names: ["@huggingface/transformers", "@xenova/transformers", onnxruntime-node,
+              onnxruntime-web, "@tensorflow/tfjs", "@tensorflow/tfjs-node",
+              "@mediapipe/tasks-vision"]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+    - id: pkg.npm.classical-ml
+      names: [brain.js, ml.js, ml-regression, ml-random-forest, natural, compromise,
+              synaptic]
+      ai_type: traditional
+      asset: dev-capability
+      subtype: classical-ml
+
+  maven:
+    - id: pkg.maven.genai-sdk
+      names: ["com.openai:openai-java", "com.anthropic:anthropic-java",
+              "com.google.genai:google-genai", "com.azure:azure-ai-openai",
+              "io.github.ollama4j:ollama4j", "software.amazon.awssdk:bedrockruntime"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: llm-sdk
+    - id: pkg.maven.genai-orchestration
+      patterns: ["dev.langchain4j:*", "org.springframework.ai:*",
+                 "com.microsoft.semantic-kernel:*", "io.modelcontextprotocol.sdk:*",
+                 "com.google.adk:*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: agent-framework
+    - id: pkg.maven.dl-framework
+      patterns: ["ai.djl:*", "ai.djl.*:*", "org.tensorflow:*", "org.deeplearning4j:*",
+                 "org.nd4j:*", "org.pytorch:*", "com.microsoft.onnxruntime:*",
+                 "ai.onnxruntime:*"]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+    - id: pkg.maven.classical-ml
+      names: ["nz.ac.waikato.cms.weka:weka-stable", "nz.ac.waikato.cms.weka:weka-dev",
+              "com.github.haifengl:smile-core", "org.apache.opennlp:opennlp-tools",
+              "edu.stanford.nlp:stanford-corenlp", "ml.dmlc:xgboost4j",
+              "com.microsoft.ml.lightgbm:lightgbmlib", "org.tribuo:tribuo-core"]
+      patterns: ["org.apache.spark:spark-mllib_*", "ml.dmlc:xgboost4j*", "org.tribuo:*"]
+      ai_type: traditional
+      asset: dev-capability
+      subtype: classical-ml
+
+  go:
+    - id: pkg.go.genai-sdk
+      names: ["github.com/sashabaranov/go-openai", "github.com/openai/openai-go",
+              "github.com/anthropics/anthropic-sdk-go", "google.golang.org/genai",
+              "github.com/google/generative-ai-go", "github.com/ollama/ollama",
+              "github.com/tmc/langchaingo", "github.com/mark3labs/mcp-go",
+              "github.com/modelcontextprotocol/go-sdk", "github.com/firebase/genkit/go"]
+      patterns: ["github.com/openai/openai-go/*", "github.com/anthropics/anthropic-sdk-go/*",
+                 "github.com/tmc/langchaingo/*", "github.com/cloudwego/eino*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: llm-sdk
+    - id: pkg.go.ml
+      names: ["gorgonia.org/gorgonia", "github.com/sjwhitworth/golearn",
+              "github.com/yalue/onnxruntime_go"]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+
+  nuget:
+    - id: pkg.nuget.genai-sdk
+      names: [openai, azure.ai.openai, anthropic, anthropic.sdk, llamasharp,
+              ollamasharp, mistral.sdk, google.genai, modelcontextprotocol]
+      patterns: ["microsoft.semantickernel*", "microsoft.extensions.ai*",
+                 "llamasharp.*", "modelcontextprotocol*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: llm-sdk
+    - id: pkg.nuget.dl-framework
+      names: [torchsharp, tensorflow.net, microsoft.ml.onnxruntime,
+              microsoft.ml.onnxruntime.gpu]
+      patterns: ["microsoft.ml.onnxruntime*", "torchsharp*"]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+    - id: pkg.nuget.classical-ml
+      names: [microsoft.ml, accord.machinelearning]
+      patterns: ["microsoft.ml.*"]
+      ai_type: traditional
+      asset: dev-capability
+      subtype: classical-ml
+
+  docker:
+    - id: pkg.docker.genai-serving
+      names: [ollama/ollama, vllm/vllm-openai, localai/localai, ghcr.io/huggingface/text-generation-inference,
+              huggingface/text-generation-inference, ghcr.io/ggml-org/llama.cpp,
+              ghcr.io/ggerganov/llama.cpp, ghcr.io/open-webui/open-webui,
+              lmsysorg/sglang, ghcr.io/huggingface/text-embeddings-inference]
+      patterns: ["*/text-generation-inference", "*/llama.cpp", "*/vllm-openai*"]
+      ai_type: genai
+      asset: dev-capability
+      subtype: genai-serving
+    - id: pkg.docker.vector
+      names: [qdrant/qdrant, chromadb/chroma, semitechnologies/weaviate, milvusdb/milvus,
+              pgvector/pgvector]
+      ai_type: genai
+      asset: dev-capability
+      subtype: vector-store
+    - id: pkg.docker.dl-framework
+      names: [pytorch/pytorch, tensorflow/tensorflow, tensorflow/serving,
+              nvcr.io/nvidia/pytorch, nvcr.io/nvidia/tensorflow, nvcr.io/nvidia/tritonserver,
+              pytorch/torchserve, nvidia/cuda, rayproject/ray-ml, rayproject/ray]
+      patterns: ["nvcr.io/nvidia/tritonserver*", "*/tritonserver", "nvcr.io/nim/*"]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: dl-framework
+    - id: pkg.docker.mlops
+      names: [ghcr.io/mlflow/mlflow, bentoml/bento-server, kserve/kserve-controller]
+      ai_type: mixed
+      asset: dev-capability
+      subtype: mlops
+
+# Écosystèmes qui partagent les règles d'un autre
+ecosystem_aliases:
+  conda: pypi
+  gradle: maven
+  ivy: maven
+  sbt: maven
+  gav: maven
+
+# -----------------------------------------------------------------------------
+# Fichiers de modèles (poids pré-entraînés) — 2.1 b, dépôts locaux et caches
+# -----------------------------------------------------------------------------
+model_files:
+  # Formats sans ambiguïté : présence = modèle
+  strong:
+    - {patterns: ["*.gguf", "*.ggml", "*.llamafile"], ai_type: genai, subtype: llm, confidence: high}
+    - {patterns: ["*.safetensors"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["*.onnx"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["*.pt", "*.pth", "*.ckpt"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["*.tflite", "*.mlmodel", "*.keras", "*.nemo", "*.mar"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["*.pmml", "*.cbm"], ai_type: traditional, subtype: classical-model, confidence: high}
+    - {patterns: ["adapter_model.safetensors", "adapter_model.bin"], ai_type: genai, subtype: fine-tune-adapter, confidence: high}
+  # Formats ambigus : retenus seulement si corroborés (nom, dossier, métadonnées)
+  weak:
+    - {patterns: ["pytorch_model*.bin", "tf_model.h5", "flax_model.msgpack"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["saved_model.pb"], ai_type: undetermined, subtype: model-weights, confidence: high}
+    - {patterns: ["*.h5", "*.bin", "*.pb", "*.msgpack"], ai_type: undetermined, subtype: model-weights, confidence: medium, requires_corroboration: true}
+    - {patterns: ["*.pkl", "*.pickle", "*.joblib"], ai_type: traditional, subtype: classical-model, confidence: low, requires_corroboration: true}
+  # Mots dans le nom de fichier/dossier qui corroborent un format ambigu
+  corroboration_keywords: [model, models, weights, checkpoint, clf, classifier, regressor,
+                           estimator, pipeline, embedding, encoder, tokenizer, finetune,
+                           lora, adapter]
+
+# Métadonnées lues dans le dossier du modèle (fichiers < 2 Mo)
+model_metadata:
+  # config.json (Transformers) : suffixe de "architectures"
+  genai_architecture_suffixes: [ForCausalLM, ForConditionalGeneration, LMHeadModel,
+                                ForSeq2SeqLM, ForTextToSpeech, ForTextToWaveform,
+                                ForVision2Seq, ForImageTextToText]
+  traditional_architecture_suffixes: [ForSequenceClassification, ForTokenClassification,
+                                      ForQuestionAnswering, ForImageClassification,
+                                      ForObjectDetection, ForSemanticSegmentation,
+                                      ForMaskedLM, ForMultipleChoice, ForAudioClassification,
+                                      ForCTC, ForDepthEstimation]
+  genai_model_types: [llama, mistral, mixtral, qwen2, qwen3, qwen2_moe, gemma, gemma2, gemma3,
+                      gpt2, gpt_neox, gptj, gpt_bigcode, falcon, phi, phi3, bloom, opt, t5,
+                      mt5, bart, mbart, pegasus, marian, starcoder2, deepseek_v2, deepseek_v3,
+                      olmo, cohere, mamba, stablelm, llava, idefics2, blip-2, musicgen, bark]
+  traditional_model_types: [bert, roberta, distilbert, albert, deberta, deberta-v2, electra,
+                            xlm-roberta, camembert, resnet, vit, convnext, efficientnet,
+                            mobilenet_v2, detr, yolos, swin, segformer, wav2vec2]
+  # Diffusers : _class_name dans config.json / model_index.json
+  genai_diffusers_classes: [UNet2DConditionModel, AutoencoderKL, StableDiffusionPipeline,
+                            StableDiffusionXLPipeline, FluxPipeline, FluxTransformer2DModel,
+                            SD3Transformer2DModel, DiffusionPipeline]
+  # Fichiers dont la seule présence signe un modèle génératif
+  genai_marker_files: [generation_config.json, model_index.json]
+  # adapter_config.json (PEFT) : task_type
+  genai_peft_tasks: [CAUSAL_LM, SEQ_2_SEQ_LM]
+  traditional_peft_tasks: [SEQ_CLS, TOKEN_CLS, QUESTION_ANS, FEATURE_EXTRACTION]
+  # README.md (carte de modèle Hugging Face) : pipeline_tag
+  genai_pipeline_tags: [text-generation, text2text-generation, text-to-image, image-to-image,
+                        text-to-speech, text-to-audio, text-to-video, image-to-text,
+                        image-text-to-text, visual-question-answering, summarization,
+                        translation, conversational, any-to-any, image-to-video, unconditional-image-generation]
+  traditional_pipeline_tags: [text-classification, token-classification, fill-mask,
+                              question-answering, zero-shot-classification, image-classification,
+                              object-detection, image-segmentation, feature-extraction,
+                              sentence-similarity, tabular-classification, tabular-regression,
+                              automatic-speech-recognition, audio-classification,
+                              depth-estimation, time-series-forecasting, reinforcement-learning]
+  # MLmodel (MLflow) : "flavors"
+  genai_mlflow_flavors: [transformers, openai, langchain, llama_index]
+  traditional_mlflow_flavors: [sklearn, xgboost, lightgbm, catboost, statsmodels, prophet,
+                               spark, h2o, pmdarima, spacy]
+
+# Indices dans le nom (dossier ou fichier) quand aucune métadonnée n'est disponible
+model_name_hints:
+  genai: [llama, mistral, mixtral, gpt, qwen, gemma, phi-, falcon, bloom, starcoder, codellama,
+          deepseek, olmo, vicuna, alpaca, stable-diffusion, sdxl, sd3, flux, llava, mamba,
+          instruct, chat, lora]
+  traditional: [bert, roberta, resnet, yolo, efficientnet, mobilenet, xgb, xgboost, lightgbm,
+                catboost, sklearn, random-forest, randomforest, svm, kmeans, isolation-forest,
+                minilm, e5-, bge-]

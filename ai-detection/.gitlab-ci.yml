@@ -1,0 +1,90 @@
+# =============================================================================
+# ai-detect : détection et labeling des modèles et capacités d'IA (exigence 2)
+#
+#   check:url         2.1 a (i)  demande de nouveau proxy : verdict avant création
+#   scan (new)        2.1 a/b    nouveaux dépôts et proxys dont l'URL a changé (horaire)
+#   scan (incremental)           nouveaux fichiers des dépôts existants (nuit)
+#   scan (full)       2.1 a (ii) + 2.1 b (ii) : tout l'existant, nettoyage des labels (semaine)
+#
+# Planifications (CI/CD > Schedules), chacune avec la variable AI_SCAN_MODE :
+#   new         "17 * * * *"
+#   incremental "43 1 * * *"
+#   full        "13 3 * * 0"
+#
+# Tant que AI_APPLY != "true", tout tourne en SIMULATION (rapports seulement).
+# =============================================================================
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+
+stages: [test, detect]
+
+variables:
+  PYTHON_IMAGE: "artifactory.example.com/docker-remote/library/python:3.13-slim"
+  PIP_INDEX_URL: "${JF_URL}/artifactory/api/pypi/pypi-virtual/simple"
+  AI_APPLY: "false"                    # "true" : écrit propriétés Artifactory (+ labels IQ si AI_IQ)
+  AI_IQ: "false"                       # "true" : pousse les labels vers Nexus IQ
+  AI_SCOPE: "all"
+  AI_STATE: "ai-governance-local/ai-detect/state.json"   # generic, NON indexé Xray
+  AI_REPORTS: "ai-governance-local/ai-detect/reports"
+  # Variables protégées/masquées à définir : JF_URL, JF_ACCESS_TOKEN,
+  #   IQ_URL, IQ_USER, IQ_TOKEN, IQ_ORG_ID (si AI_IQ="true")
+
+default:
+  image: $PYTHON_IMAGE
+  before_script:
+    - pip install --quiet --no-cache-dir -e ".[dev]"
+
+test:
+  stage: test
+  script:
+    - ai-detect rules-check
+    - pytest -q
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $REQUESTED_URL
+      when: never
+    - when: on_success
+
+# --- 2.1 a (i) : demande de nouveau proxy ----------------------------------------
+# Run pipeline avec REQUESTED_URL (et REQUESTED_PACKAGE_TYPE si connu).
+#   vert   (0)  : pas d'IA, circuit standard
+#   orange (10) : IA détectée -> validation gouvernance IA avant création du remote
+#   orange (20) : signal faible -> revue
+check:url:
+  stage: detect
+  script:
+    - ai-detect check-url "$REQUESTED_URL" ${REQUESTED_PACKAGE_TYPE:+--package-type "$REQUESTED_PACKAGE_TYPE"} | tee url-verdict.json
+  allow_failure:
+    exit_codes: [10, 20]
+  artifacts:
+    when: always
+    paths: [url-verdict.json]
+    expire_in: 1 year
+  rules:
+    - if: $REQUESTED_URL
+
+# --- 2.1 a (ii) + 2.1 b : scan des dépôts -------------------------------------------
+scan:
+  stage: detect
+  script:
+    - |
+      set -- --mode "$AI_SCAN_MODE" --scope "$AI_SCOPE" --state-artifactory "$AI_STATE" \
+             --publish "$AI_REPORTS" --out ai-report --fail-on-new-ai
+      if [ "$AI_APPLY" = "true" ]; then set -- "$@" --apply --ensure-xray-index; else set -- "$@" --save-state-in-dry-run; fi
+      if [ "$AI_IQ" = "true" ]; then set -- "$@" --iq; fi
+      ai-detect scan "$@"
+  allow_failure:
+    exit_codes: [3]                    # orange = nouveau dépôt avec de l'IA à valider
+  artifacts:
+    when: always
+    paths: [ai-report/]
+    expire_in: 90 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $AI_SCAN_MODE =~ /^(new|incremental|full)$/
+    - if: $CI_PIPELINE_SOURCE == "web" && $AI_SCAN_MODE =~ /^(new|incremental|full)$/

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-detect"
+version = "0.1.0"
+description = "Détection et labeling des modèles et capacités d'IA dans Artifactory (Xray, Nexus IQ)"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Equipe Plateforme" }]
+dependencies = ["PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+ai-detect = "ai_detect.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ai_detect"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
